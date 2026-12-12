@@ -1,0 +1,17 @@
+{
+  "name": "إدارة مزرعتي",
+  "short_name": "مزرعتي",
+  "description": "إدارة دورات الدواجن والمبيعات والمصروفات مع مزامنة جوجل درايف",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#EDF1EA",
+  "theme_color": "#1F4D34",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
