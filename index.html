@@ -486,6 +486,28 @@
 
     .toast.show { opacity: 1; }
 
+    /* مؤشر الحفظ الصغير */
+    #saveChip {
+      position: fixed;
+      bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+      left: 8px;
+      z-index: 50;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+      padding: 6px 10px;
+      border-radius: 999px;
+      pointer-events: none;
+      opacity: .93;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
+      white-space: nowrap;
+    }
+    #saveChip.sc-ok { background: #DDEFE3; color: #174A2E; }
+    #saveChip.sc-wait { background: #FFF1C9; color: #6B4A00; }
+    #saveChip.sc-bad { background: #F8D7D3; color: #8A1C12; }
+    #saveChip.sc-warn { background: #E5E5E5; color: #333; }
+    @media print { #saveChip { display: none; } }
+
     .modal-bg {
       position: fixed;
       inset: 0;
@@ -3246,6 +3268,44 @@
     var _cloudLastHash = '';
     var _cloudBlocked = false;
     var _cloudConflictInfo = null;
+    var DIRTY_KEY = 'farm-dirty';
+
+    // علامة "يوجد تعديل لم يُرفع بعد" تبقى حتى بعد إغلاق التطبيق
+    function isDirty() {
+      try { return localStorage.getItem(DIRTY_KEY) === '1'; } catch (e) { return false; }
+    }
+    function setDirty(v) {
+      try { if (v) localStorage.setItem(DIRTY_KEY, '1'); else localStorage.removeItem(DIRTY_KEY); } catch (e) {}
+    }
+    // بعد نجاح الرفع: لا تُمسح العلامة إن كان هناك تعديل جديد أثناء الرفع
+    function cloudSynced(serialized) {
+      if (JSON.stringify(S) === serialized) {
+        setDirty(false);
+      } else {
+        setDirty(true);
+        scheduleCloudSync();
+      }
+      updateSaveChip();
+    }
+
+    function updateSaveChip() {
+      if (!document.body) return;
+      var el = document.getElementById('saveChip');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'saveChip';
+        el.setAttribute('aria-live', 'polite');
+        document.body.appendChild(el);
+      }
+      var t, c;
+      if (!getCloudKey()) { t = '🔑 بلا مفتاح مزامنة'; c = 'warn'; }
+      else if (_cloudBlocked) { t = '⚠️ تعارض في النسخ'; c = 'bad'; }
+      else if (_cloudSyncInFlight) { t = '⏳ جارٍ الرفع'; c = 'wait'; }
+      else if (isDirty()) { t = (navigator.onLine === false) ? '📴 محفوظ على الجهاز' : '⏳ بانتظار الرفع'; c = 'wait'; }
+      else { t = '✓ محفوظ على درايف'; c = 'ok'; }
+      el.textContent = t;
+      el.className = 'sc-' + c;
+    }
 
     function getCloudKey() {
       try { return localStorage.getItem(CLOUD_KEY_STORE) || ''; } catch (e) { return ''; }
@@ -3290,6 +3350,7 @@
 
     function updateCloudStatusUI(meta) {
       meta = meta || getCloudMeta();
+      updateSaveChip();
       var el = document.getElementById('cloudStatusText');
       if (!el) return;
       var timeTxt = meta.lastSyncAt ? (' · آخر مزامنة: <b>' + esc(formatCloudTime(meta.lastSyncAt)) + '</b>') : '';
@@ -3335,7 +3396,10 @@
       }
       var serialized = JSON.stringify(S);
       if (!opts.force && !opts.overwrite && serialized === _cloudLastHash) return;
-      if (_cloudSyncInFlight) return;
+      if (_cloudSyncInFlight) {
+        if (!opts.exit) scheduleCloudSync();   // تعديل أثناء رفع سابق: أعد المحاولة بعد قليل
+        return;
+      }
       // طلبات الخروج (keepalive) محدودة بحوالي 64KB
       if (opts.exit) {
         var size = 0;
@@ -3343,6 +3407,7 @@
         if (size > 60000) return;
       }
       _cloudSyncInFlight = true;
+      updateSaveChip();
 
       var bodyObj = {
         action: 'save',
@@ -3357,6 +3422,7 @@
           _cloudLastHash = serialized;
           _cloudBlocked = false;
           setCloudMeta({ base: resp.updatedAt, lastSyncAt: resp.updatedAt, lastStatus: 'محدّث على جوجل درايف', lastError: '' });
+          cloudSynced(serialized);
           if (opts.showToast) toast('تمت مزامنة النسخة مع جوجل درايف');
         } else if (resp && resp.error === 'conflict') {
           _cloudBlocked = true;
@@ -3372,7 +3438,7 @@
         }
       }).catch(function (err) {
         _cloudSyncInFlight = false;
-        if (opts.exit) return;
+        if (opts.exit) { updateSaveChip(); return; }
         cloudBlindSync(bodyObj, serialized, opts, err);
       });
     }
@@ -3388,6 +3454,7 @@
       var firstMsg = cloudErrMsg(firstErr);
       var baseBefore = getCloudMeta().base || '';
       _cloudSyncInFlight = true;
+      updateSaveChip();
       fetch(CLOUD_URL, {
         method: 'POST',
         mode: 'no-cors',
@@ -3403,6 +3470,7 @@
           _cloudLastHash = serialized;
           _cloudBlocked = false;
           setCloudMeta({ base: r.updatedAt, lastSyncAt: r.updatedAt, lastStatus: 'محدّث على جوجل درايف', lastError: '' });
+          cloudSynced(serialized);
           if (opts.showToast) toast('تمت مزامنة النسخة مع جوجل درايف');
         } else if (r && r.ok && !r.empty && r.device !== getDeviceId() && !opts.overwrite) {
           _cloudBlocked = true;
@@ -3434,6 +3502,8 @@
     }
 
     function scheduleCloudSync() {
+      setDirty(true);
+      updateSaveChip();
       clearTimeout(_cloudSyncTimer);
       _cloudSyncTimer = setTimeout(function () {
         syncToCloud({ showToast: false });
@@ -3544,6 +3614,7 @@
           S = normalizeState(resp.data);
           _cloudLastHash = JSON.stringify(S);
           _cloudBlocked = false;
+          setDirty(false);
           doSave('تم استرجاع النسخة من جوجل درايف');
           setCloudMeta({ base: resp.updatedAt, lastSyncAt: resp.updatedAt, lastStatus: 'تم الاسترجاع من جوجل درايف', lastError: '' });
           V = { n: 'home', id: 0, filter: 'الكل', activeCat: null };
@@ -3573,7 +3644,24 @@
     }
 
     render();
-    if (!getCloudKey()) { setTimeout(askCloudKey, 600); } else { cloudStartupCheck(); }
+    updateSaveChip();
+    if (!getCloudKey()) {
+      setTimeout(askCloudKey, 600);
+    } else {
+      // عند الفتح: تحقق من درايف، ثم ارفع أي تعديلات لم تُرفع سابقاً
+      cloudStartupCheck().then(function () {
+        if (!_cloudBlocked && getCloudKey() && isDirty()) syncToCloud({});
+      });
+    }
+    function cloudResume() {
+      updateSaveChip();
+      if (getCloudKey() && !_cloudBlocked && isDirty() && navigator.onLine !== false) syncToCloud({});
+    }
+    window.addEventListener('online', cloudResume);
+    window.addEventListener('offline', updateSaveChip);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') cloudResume();
+    });
   </script>
   <script>
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
