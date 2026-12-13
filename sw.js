@@ -1,5 +1,6 @@
-// عمل بدون إنترنت: يحفظ الصفحة والخطوط، ولا يتدخل أبداً في اتصال جوجل درايف
-var CACHE = 'farm-shell-v2';
+// عمل بدون إنترنت: الصفحة الرئيسية تُجلب من الشبكة أولاً (فتظهر التحديثات فوراً)، ثم من الحفظ إن لم يوجد إنترنت.
+// لا يتدخل أبداً في اتصال جوجل درايف.
+var CACHE = 'farm-shell-v3';
 var SHELL = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {
@@ -20,14 +21,28 @@ self.addEventListener('fetch', function (e) {
   var isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   if (!sameOrigin && !isFont) return;           // script.google.com وغيره: بدون أي تدخل
 
+  var isPage = req.mode === 'navigate' || (sameOrigin && (/\/$/.test(url.pathname) || /index\.html$/.test(url.pathname)));
+  if (isPage) {
+    // الصفحة الرئيسية: الشبكة أولاً بدون ذاكرة المتصفح، والاحتياط من المحفوظ
+    e.respondWith(
+      fetch(req, { cache: 'no-store' }).then(function (res) {
+        if (res && res.ok) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(req, copy); }); }
+        return res;
+      }).catch(function () {
+        return caches.match(req, { ignoreSearch: true }).then(function (hit) { return hit || caches.match('index.html'); });
+      })
+    );
+    return;
+  }
+
   e.respondWith(
     caches.open(CACHE).then(function (cache) {
       return cache.match(req, { ignoreSearch: true }).then(function (hit) {
         var net = fetch(req).then(function (res) {
           if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
           return res;
-        }).catch(function () { return hit || (req.mode === 'navigate' ? cache.match('index.html') : undefined); });
-        return hit || net;                      // يعرض المحفوظ فوراً ويحدّثه في الخلفية
+        }).catch(function () { return hit; });
+        return hit || net;                      // الملفات الثابتة: المحفوظ فوراً ويُحدَّث في الخلفية
       });
     })
   );
