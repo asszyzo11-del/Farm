@@ -1037,7 +1037,29 @@
     .cloud-box b { color: var(--g); font-weight: 800; }
     .cloud-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 
-  </style>
+  
+    /* SUMX: شريط الجمع الخفيف + علامة الخانة المجمّعة */
+    #sxbar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:9999;height:34px;align-items:center;gap:6px;padding:0 8px;background:var(--sf);border-top:1px solid var(--ln);direction:rtl;font-size:12px}
+    #sxt{flex:1;color:var(--mut);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #sxbar button{min-width:38px;height:26px;border:1px solid var(--ln);border-radius:7px;background:var(--bg);color:var(--ink);font-size:15px;font-weight:800;padding:0 8px;line-height:1}
+    input.sx{background-image:radial-gradient(circle at 4px 4px,rgba(31,77,52,.55) 1.6px,transparent 2.2px)!important}
+    input[data-sx]{scroll-margin-bottom:48px}
+
+    /* صفحة المصروفات: ضغط الجزء العلوي وتصغير التبويبات */
+    .cxtop h1 { font-size: 18px; margin: 2px 0 4px; }
+    .cxtop small { font-size: 11px !important; line-height: 1.35; margin: 0 !important; }
+    .cxtop .deduct-box { padding: 6px 10px; margin: 6px 0; font-size: 12px; line-height: 1.4; }
+    .ctabs { gap: 4px; margin: 6px 0; }
+    .ctabs .chip { padding: 3px 2px; font-size: 10.5px; }
+    .ctabs .chip b { font-size: 12px; margin-top: 0; }
+    .ctabs .chip small.chip-sub { font-size: 9px; margin-top: 0; }
+
+    .navrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .navrow .back-tab { margin-bottom: 0; }
+    .exit-tab { border-color: var(--r) !important; color: var(--r) !important; }
+    #toTopEnd { margin: 14px 0 28px; text-align: center; }
+    .cxtop .cxfeed { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10.5px !important; color: var(--mut); }
+</style>
 </head>
 <body>
   <main id="app"></main>
@@ -1245,7 +1267,8 @@
     }
 
     function back(t) {
-      return '<button type="button" class="back-tab" onclick="go(\'' + t + '\')"><span>&#8594;</span><span>رجوع</span></button>';
+      return '<div class="navrow"><button type="button" class="back-tab" onclick="go(\'' + t + '\')"><span>&#8594;</span><span>رجوع</span></button>' +
+        '<button type="button" class="back-tab exit-tab" onclick="exitApp()"><span>⏻</span><span>خروج</span></button></div>';
     }
 
     function toggleTheme() {
@@ -1395,7 +1418,7 @@
       var v = (w[i] || {})[k];
       v = (v === undefined ? '' : v);
       var q = 'ws,wm,fs,fm'.indexOf(k) > -1;
-      return '<td' + (k == 'bt' ? ' class="bt"' : '') + '><input ' + (q ? 'class="q" type="text" inputmode="decimal" onfocus="fb(' + i + ',\'' + k + '\',this)" oninput="lc(' + i + ',\'' + k + '\',this,0)" onblur="lc(' + i + ',\'' + k + '\',this,1)"' : (k == 'note' || k == 'bt') ? 'type="text"' : 'type="number" inputmode="decimal" min="0"') + ' value="' + esc(v) + '"' + (q ? '' : ' oninput="setWF(' + i + ',\'' + k + '\',this.value)"') + '></td>';
+      return '<td' + (k == 'bt' ? ' class="bt"' : '') + '><input ' + (q ? 'class="q" type="text" inputmode="decimal" oninput="setWF(' + i + ',\'' + k + '\',this.value)"' : (k == 'note' || k == 'bt') ? 'type="text"' : 'type="number" inputmode="decimal" min="0"') + ' value="' + esc(v) + '"' + (q ? '' : ' oninput="setWF(' + i + ',\'' + k + '\',this.value)"') + '></td>';
     }
 
     function fb(i, k, el) { var b = B(V.id), o = (b.wf && b.wf[i]) || {}; el.dataset.base = +o[k] || 0; }
@@ -2401,9 +2424,9 @@
           var rNet = Math.round(((+rw.gw || 0) - (+rw.tw || 0)) * 100) / 100;
           rowsHtml += '<tr>' +
             '<td class="d">' + n(r) + '</td>' +
-            '<td class="td-tw"><input class="tr-in" type="text" inputmode="decimal" placeholder="0" value="' + (rw.tw === undefined ? '' : esc(rw.tw)) + '" onfocus="focusWeight(' + t.id + ',' + r + ',\'tw\',this)" oninput="inputWeight(' + t.id + ',' + r + ',\'tw\',this,false)" onblur="inputWeight(' + t.id + ',' + r + ',\'tw\',this,true)"></td>' +
+            '<td class="td-tw"><input class="tr-in" type="text" inputmode="decimal" placeholder="0" value="' + (rw.tw === undefined ? '' : esc(rw.tw)) + '" oninput="setWeightVal(' + t.id + ',' + r + ',\'tw\',this.value===\'\'?\'\':+this.value)"></td>' +
             '<td class="td-tc"><input class="tr-in" type="number" inputmode="numeric" min="0" placeholder="0" value="' + (rw.tc === undefined ? '' : esc(rw.tc)) + '" oninput="setWeightVal(' + t.id + ',' + r + ',\'tc\',this.value===\'\'?\'\':+this.value)"></td>' +
-            '<td class="td-gw"><input class="tr-in" type="text" inputmode="decimal" placeholder="0" value="' + (rw.gw === undefined ? '' : esc(rw.gw)) + '" onfocus="focusWeight(' + t.id + ',' + r + ',\'gw\',this)" oninput="inputWeight(' + t.id + ',' + r + ',\'gw\',this,false)" onblur="inputWeight(' + t.id + ',' + r + ',\'gw\',this,true)"></td>' +
+            '<td class="td-gw"><input class="tr-in" type="text" inputmode="decimal" placeholder="0" value="' + (rw.gw === undefined ? '' : esc(rw.gw)) + '" oninput="setWeightVal(' + t.id + ',' + r + ',\'gw\',this.value===\'\'?\'\':+this.value)"></td>' +
             '<td class="td-gc"><input class="tr-in" type="number" inputmode="numeric" min="0" placeholder="0" value="' + (rw.gc === undefined ? '' : esc(rw.gc)) + '" oninput="setWeightVal(' + t.id + ',' + r + ',\'gc\',this.value===\'\'?\'\':+this.value)"></td>' +
             '<td class="td-bc"><input class="tr-in" type="number" inputmode="numeric" min="0" placeholder="0" value="' + (rw.bc === undefined ? '' : esc(rw.bc)) + '" oninput="setWeightVal(' + t.id + ',' + r + ',\'bc\',this.value===\'\'?\'\':+this.value)"></td>' +
             '<td class="td-net" id="tr_rnet_' + t.id + '_' + r + '">' + (hasR ? n(rNet) : '—') + '</td>' +
@@ -2482,7 +2505,7 @@
     var CT = [
       ['chicks', 'الكتاكيت'], ['feed', 'العلف'], ['gas', 'الغاز'],
       ['medx', 'أدوية خارجية'], ['medi', 'أدوية داخلية'], ['litter', 'النشارة'],
-      ['misc', 'النثريات'], ['worker', 'مرتب العامل']
+      ['misc', 'النثريات'], ['worker', 'مرتب العامل'], ['expn', 'المصروفات']
     ];
     var FQ = [['q', 'العدد', 'n'], ['p', 'السعر', 'n']], FD = [['d', 'التاريخ', 'd']];
     var CC = {
@@ -2493,7 +2516,8 @@
       medi: { m: 'qp', f: [['t', 'النوع', 't']].concat(FQ, FD) },
       litter: { m: 'qp', f: [['t', 'النوع', 't']].concat(FQ, FD) },
       worker: { m: 'a', f: [['t', 'السبب', 't'], ['a', 'المبلغ', 'n']].concat(FD) },
-      misc: { m: 'qp', f: [['t', 'النوع / البيان', 't']].concat(FQ, FD) }
+      misc: { m: 'qp', f: [['t', 'النوع / البيان', 't']].concat(FQ, FD) },
+  expn: { m: 'a', f: [['t', 'النوع', 't'], ['a', 'المبلغ', 'n']].concat(FD) }
     };
 
     function cxRowTot(t, o) { return CC[t].m == 'a' ? (+o.a || 0) : (+o.q || 0) * (+o.p || 0); }
@@ -2507,7 +2531,7 @@
     var GC = {
       chicks: '#FFF176', feed: '#F0A882', gas: '#b7e8a0',
       medx: '#5fc3ee', medi: '#4a8fd9', litter: '#92d050',
-      misc: '#fbdccb', worker: '#4cd964'
+      misc: '#fbdccb', worker: '#4cd964', expn: '#d8c7f0'
     };
 
     function gTot(b, t) {
@@ -2643,10 +2667,9 @@
       }
 
       return back('cycle') +
-        '<h1>المبالغ المصروفة بالدورة</h1>' +
-        '<small>' + esc(b.name) + ' · اسحب الجدول يمين وشمال أو اضغط على البند</small>' +
-        '<small style="display:block;color:var(--mut);font-size:12px;margin-top:4px">العلف: الكمية بالكجم = عدد الأكياس × ٥٠، وتُرحَّل مع النوع والتاريخ إلى صفحة الماء والعلف تلقائياً.</small>' +
-        medSummaryBar +
+        '<div class="cxtop"><h1>المبالغ المصروفة بالدورة</h1>' +
+        '<small class="cxfeed">العلف: الكمية بالكجم = عدد الأكياس × ٥٠، وتُرحَّل لصفحة الماء والعلف.</small>' +
+        medSummaryBar + '</div>' +
         tabs +
         '<div class="tw cxw" id="cxw"><table><thead>' + h1 + '</tr>' + h2 + '</tr></thead><tbody>' + r + '</tbody></table></div>' +
         '<div class="cx-nav-bar">' +
@@ -3259,7 +3282,7 @@
     // --- Cloud Sync with Google Apps Script (Google Drive) ---
     // الحماية: مفتاح سري يُدخل مرة واحدة على كل جهاز (لا يُكتب داخل الملف)،
     // قراءة رد السكربت (لا نجاح وهمي)، ومنع الكتابة فوق نسخة أحدث من جهاز آخر.
-    var CLOUD_URL = 'https://script.google.com/macros/s/AKfycbxw-fpewPlRD5cWDNrNuuT9RuJBmZ3v_CczDj0Akd6eGMKC4zMd2ecyY-Kd-MFiMurPGg/exec';
+    var CLOUD_URL = (function () { try { return localStorage.getItem('farm-cloud-url') || 'https://script.google.com/macros/s/AKfycbxw-fpewPlRD5cWDNrNuuT9RuJBmZ3v_CczDj0Akd6eGMKC4zMd2ecyY-Kd-MFiMurPGg/exec'; } catch (e) { return 'https://script.google.com/macros/s/AKfycbxw-fpewPlRD5cWDNrNuuT9RuJBmZ3v_CczDj0Akd6eGMKC4zMd2ecyY-Kd-MFiMurPGg/exec'; } })();
     var CLOUD_META_KEY = 'farm-cloud-meta';
     var CLOUD_KEY_STORE = 'farm-cloud-key';
     var DEVICE_STORE = 'farm-device-id';
@@ -3638,6 +3661,8 @@
         '<button type="button" class="sec-btn" onclick="syncToCloud({force:true,showToast:true})">☁️ مزامنة الآن</button>' +
         '<button type="button" class="sec-btn" onclick="askRestoreCloud()">📥 استرجاع من جوجل درايف</button>' +
         '<button type="button" class="sec-btn" onclick="askCloudKey()">🔑 مفتاح المزامنة</button>' +
+        '<button type="button" class="sec-btn" onclick="askCloudUrl()">🔗 رابط المزامنة</button>' +
+        '<button type="button" class="sec-btn" onclick="importSheetChanges()">📥 استيراد تعديلات الجدول</button>' +
         (_cloudBlocked ? '<button type="button" class="sec-btn" onclick="openConflictModal()">⚠️ حل التعارض</button>' : '') +
         '</div>' +
         '</div>';
@@ -3664,6 +3689,235 @@
     });
   </script>
   <script>
+
+// --- SUMX: جمع الأرقام داخل أي خانة رقمية (مثال: 100+50) مع عرض التفاصيل ---
+(function () {
+  var SEL = 'input[type=number],input[inputmode=decimal],input[inputmode=numeric]', bar = null, cur = null;
+  function norm(s) {
+    return String(s == null ? '' : s).replace(/[٠-٩]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 1584); })
+      .replace(/[۰-۹]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 1728); })
+      .replace(/[٫,،]/g, '.').replace(/[−–—]/g, '-').replace(/＋/g, '+').replace(/\s/g, '');
+  }
+  function terms(raw) {
+    var s = norm(raw).replace(/[+\-]+$/, '');
+    if (s === '') return [];
+    if (!/^[+\-]?(\d+\.?\d*|\.\d+)([+\-](\d+\.?\d*|\.\d+))*$/.test(s)) return null;
+    return s.match(/[+\-]?(\d+\.?\d*|\.\d+)/g).map(Number);
+  }
+  function sum(t) { return Math.round(t.reduce(function (a, c) { return a + c; }, 0) * 1000) / 1000; }
+  function calc(el) {
+    var raw = norm(el.value), t = terms(raw);
+    if (t === null) return null;
+    var base = +el.dataset.base || 0;
+    if (raw[0] === '+' && base) t = [base].concat(t);
+    return { t: t, total: sum(t) };
+  }
+  function expr(t) { return t.map(function (v, i) { return (i && v >= 0 ? '+' : '') + v; }).join(''); }
+  function X() { return S.sx || (S.sx = {}); }
+  function key(el) {
+    return (typeof V !== 'undefined' && V && V.id != null ? V.id : '') + '|' + (el.getAttribute('oninput') || el.getAttribute('onchange') || el.name || el.id || '');
+  }
+  function stored(el) {
+    var e = X()[key(el)]; if (!e) return null;
+    var t = terms(e); if (!t || t.length < 2) return null;
+    return Math.abs(sum(t) - (+el.value || 0)) < 0.0005 ? e : null;
+  }
+  function push(el, val) {
+    var h = el.oninput; if (!h) return;
+    var txt = el.value, a = el.selectionStart, b = el.selectionEnd;
+    el.value = val;
+    try { h.call(el, new Event('input')); } catch (e) {}
+    if (el.isConnected) { el.value = txt; try { el.setSelectionRange(a, b); } catch (e) {} }
+    el._last = String(val);
+  }
+  function info(el) {
+    var t = document.getElementById('sxt'); if (!t) return;
+    var c = calc(el), a = c ? c.t : [];
+    t.textContent = a.length > 1
+      ? a.map(function (x, i) { return (i ? (x < 0 ? '− ' : '+ ') : (x < 0 ? '−' : '')) + n(Math.abs(x)); }).join(' ') + ' = ' + n(c.total)
+      : (a.length ? 'الإجمالي ' + n(c.total) : 'اكتب + لإضافة رقم');
+  }
+  function pos() { if (bar && window.visualViewport) { var v = visualViewport; bar.style.bottom = Math.max(0, innerHeight - v.height - v.offsetTop) + 'px'; } }
+  function mkBar() {
+    bar = document.createElement('div'); bar.id = 'sxbar';
+    bar.innerHTML = '<span id="sxt"></span><button type="button" data-o="+">+</button><button type="button" data-o="-">−</button><button type="button" data-o="d">⌫</button>';
+    function stop(e) { e.preventDefault(); }
+    bar.addEventListener('mousedown', stop);
+    var lastT = 0;
+    bar.addEventListener('pointerup', function (e) {
+      var b = e.target.closest && e.target.closest('button'); if (!b || !cur) return;
+      e.preventDefault();
+      var now = Date.now(); if (now - lastT < 250) return; lastT = now;
+      var o = b.dataset.o, v = norm(cur.value);
+      if (o === 'd') {
+        var m = v.replace(/[+\-]+$/, ''), i = Math.max(m.lastIndexOf('+'), m.lastIndexOf('-'));
+        v = i > 0 ? m.slice(0, i) : '';
+      } else {
+        if (v === '' && o === '+') return;
+        if (/[+\-]$/.test(v)) v = v.slice(0, -1);
+        v += o;
+      }
+      cur.value = v;
+      try { cur.setSelectionRange(v.length, v.length); } catch (x) {}
+      cur.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    document.body.appendChild(bar);
+    if (window.visualViewport) { visualViewport.addEventListener('resize', pos); visualViewport.addEventListener('scroll', pos); }
+  }
+  document.addEventListener('input', function (e) {
+    var el = e.target; if (!el._sx) return;
+    e.stopImmediatePropagation();
+    if (norm(el.value) === '') { push(el, ''); } else { var c = calc(el); if (c) push(el, String(c.total)); }
+    info(el);
+  }, true);
+  document.addEventListener('change', function (e) { if (e.target._sx) e.stopImmediatePropagation(); }, true);
+  document.addEventListener('focusin', function (e) {
+    var el = e.target; if (!el._sx) return;
+    cur = el; el._v0 = el._last = el.value; el.dataset.base = +el.value || 0;
+    var s = stored(el); if (s) el.value = s;
+    if (!bar) mkBar();
+    bar.style.display = 'flex'; pos(); info(el);
+    try { el.setSelectionRange(el.value.length, el.value.length); } catch (x) {}
+    setTimeout(function () { if (cur === el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, 300);
+  });
+  document.addEventListener('focusout', function (e) {
+    var el = e.target; if (!el._sx) return;
+    var raw = norm(el.value), c = raw === '' ? { t: [], total: '' } : calc(el), k = key(el), D = X(), old = D[k];
+    if (!c) { el.value = el._last; c = { t: terms(el.value) || [], total: el.value }; }
+    if (c.t.length >= 2) D[k] = expr(c.t); else delete D[k];
+    el.value = c.total === '' ? '' : String(c.total);
+    el.classList.toggle('sx', c.t.length >= 2);
+    if (el.onchange && el.value !== el._v0) { try { el.onchange.call(el, new Event('change')); } catch (x) {} }
+    if (D[k] !== old) save();
+    if (cur === el) cur = null;
+    setTimeout(function () { if (bar && !(document.activeElement && document.activeElement._sx)) bar.style.display = 'none'; }, 400);
+  });
+  function enh(root) {
+    var list = [].slice.call(root.querySelectorAll ? root.querySelectorAll(SEL) : []);
+    if (root.matches && root.matches(SEL)) list.unshift(root);
+    list = list.filter(function (el) { return !el._sx && !el.readOnly && !el.disabled && el.type !== 'date' && !el.hasAttribute('data-nosx'); });
+    var st = list.map(function (el) { if (el.type !== 'number') return null; var c = getComputedStyle(el); return { w: c.width, mw: c.minWidth, ta: c.textAlign, p: c.padding }; });
+    list.forEach(function (el, i) {
+      var s = st[i];
+      if (s) { el.type = 'text'; el.style.width = s.w; el.style.minWidth = s.mw; el.style.textAlign = s.ta; el.style.padding = s.p; }
+      if (!el.getAttribute('inputmode')) el.setAttribute('inputmode', 'decimal');
+      el.setAttribute('autocomplete', 'off'); el.setAttribute('data-sx', '1'); el._sx = 1;
+      el.classList.toggle('sx', !!stored(el));
+    });
+  }
+  enh(document.body);
+  new MutationObserver(function (ms) {
+    ms.forEach(function (m) { [].forEach.call(m.addedNodes, function (nd) { if (nd.nodeType === 1) enh(nd); }); });
+  }).observe(document.body, { childList: true, subtree: true });
+})();
+
+
+// --- خروج + زر للأعلى في آخر كل صفحة + تحريك الصفحة عند اللمس على رأس جدول المصروفات ---
+function exitApp() {
+  try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+  flushSave(); doSave();
+  toast('جارٍ الحفظ...');
+  try { syncToCloud({ showToast: true, force: true }); } catch (e) {}
+  setTimeout(function () {
+    try { window.close(); } catch (e) {}
+    setTimeout(function () { go('home'); toast('✓ تم الحفظ — يمكنك إغلاق التطبيق الآن'); }, 500);
+  }, 1800);
+}
+(function () {
+  function ensureTop() {
+    var app = document.getElementById('app'); if (!app) return;
+    var el = document.getElementById('toTopEnd'), has = app.querySelector('.back-tab');
+    if (!has) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('div'); el.id = 'toTopEnd';
+      el.innerHTML = '<button type="button" class="sec-btn" onclick="window.scrollTo({top:0,behavior:\'smooth\'})">⬆️ للأعلى</button>';
+    }
+    if (app.lastElementChild !== el) app.appendChild(el);
+  }
+  ensureTop();
+  new MutationObserver(ensureTop).observe(document.getElementById('app'), { childList: true });
+  var sy = 0, sx = 0, mode = 0, on = false;
+  document.addEventListener('touchstart', function (e) {
+    var t = e.target;
+    on = !!(t.closest && t.closest('.cxw thead')) && e.touches.length === 1;
+    if (on) { sy = e.touches[0].clientY; sx = e.touches[0].clientX; mode = 0; }
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (!on) return;
+    var c = e.touches[0], dy = c.clientY - sy, dx = c.clientX - sx;
+    if (!mode) { if (Math.abs(dy) < 4 && Math.abs(dx) < 4) return; mode = Math.abs(dy) > Math.abs(dx) ? 1 : 2; }
+    if (mode === 1) { if (e.cancelable) e.preventDefault(); window.scrollBy(0, sy - c.clientY); sy = c.clientY; }
+  }, { passive: false });
+  document.addEventListener('touchend', function () { on = false; });
+})();
+
+
+// --- استيراد تعديلات الجدول (للطوارئ): يطبّق ما غيّرتَه يدوياً في جدول جوجل بعد موافقتك ---
+function importSheetChanges() {
+  if (!getCloudKey()) { askCloudKey(); return; }
+  toast('جارٍ جلب تعديلات الجدول...');
+  cloudGet('sheetdiff').then(function (r) {
+    if (!r || !r.ok) { toast('تعذر: ' + cloudErrText(r && r.error)); return; }
+    var ch = r.changes || [];
+    if (!ch.length) { toast('لا توجد تعديلات في الجدول'); return; }
+    var msg = ch.slice(0, 8).map(function (c) { return '• ' + c.desc; }).join('\n') + (ch.length > 8 ? '\n... و' + (ch.length - 8) + ' أخرى' : '');
+    if (!confirm('تعديلات في الجدول (' + ch.length + '):\n' + msg + '\n\nتطبيقها في التطبيق؟')) return;
+    var k = applySheetChanges(ch);
+    save();
+    render(true);
+    try { syncToCloud({ showToast: true }); } catch (e) {}
+    toast('تم تطبيق ' + k + ' تعديل');
+  }).catch(function () { toast('تعذر الاتصال بالجدول'); });
+}
+function applySheetChanges(list) {
+  var k = 0, t = today().split('-'), dd = t[2] + '/' + t[1];
+  list.forEach(function (c) {
+    var b = B(c.b); if (!b) return;
+    var i = c.i, f = c.f, v = c.v, o;
+    function numv(x) { return x === '' ? '' : (isNaN(+x) ? '' : +x); }
+    if (c.k === 'wf') {
+      b.wf = b.wf || {}; o = b.wf[i] = b.wf[i] || {};
+      o[f] = (f === 'note') ? v : numv(v);
+      if (!o.dd && ['ws', 'wm', 'fs', 'fm', 'note'].some(function (x) { return hasVal(o[x]); })) o.dd = dd;
+    } else if (c.k === 'nf') {
+      b.nf = b.nf || {}; b.nf.rows = b.nf.rows || {}; o = b.nf.rows[i] = b.nf.rows[i] || {};
+      o[f] = (f === 'c') ? numv(v) : v;
+      if (!o.dd && ['c', 'n', 'n2', 'n3'].some(function (x) { return hasVal(o[x]); })) o.dd = dd;
+    } else if (c.k === 'med') {
+      b.meds = b.meds || {}; o = b.meds[i] = b.meds[i] || {};
+      o[f] = v;
+      if (!o.dd && ['m', 'e', 'n'].some(function (x) { return hasVal(o[x]); })) o.dd = dd;
+    } else if (c.k === 'cx') {
+      var p = f.split('.'), cat = p[0], fld = p[1];
+      if (cat === 'chicks' || cat === 'feed' || !CC[cat]) return;
+      var fd = CC[cat].f.filter(function (x) { return x[0] === fld; })[0];
+      if (!fd) return;
+      b.cx = b.cx || {}; b.cx[cat] = b.cx[cat] || {}; o = b.cx[cat][i] = b.cx[cat][i] || {};
+      o[fld] = fd[2] === 'n' ? numv(v) : v;
+      if (!o.d && CC[cat].f.some(function (x) { return x[0] !== 'd' && hasVal(o[x[0]]); })) o.d = today();
+    } else return;
+    k++;
+  });
+  return k;
+}
+
+
+// --- تغيير رابط سكربت جوجل من داخل التطبيق ---
+function askCloudUrl() {
+  var v = prompt('الصق رابط سكربت جوجل الجديد (ينتهي بـ /exec). اتركه فارغاً للعودة للرابط الأصلي:', '');
+  if (v === null) return;
+  v = String(v).trim();
+  try {
+    if (!v) { localStorage.removeItem('farm-cloud-url'); }
+    else {
+      if (!/^https:\/\/script\.google\.com\/macros\/s\/[^\s]+\/exec$/.test(v)) { toast('الرابط غير صحيح — يجب أن ينتهي بـ /exec'); return; }
+      localStorage.setItem('farm-cloud-url', v);
+    }
+  } catch (e) { toast('تعذر الحفظ'); return; }
+  toast('تم حفظ الرابط — أعد فتح التطبيق ثم اضغط مزامنة');
+  setTimeout(function () { location.reload(); }, 1500);
+}
+
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       window.addEventListener('load', function () {
         navigator.serviceWorker.register('sw.js').catch(function () {});

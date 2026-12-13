@@ -1,5 +1,5 @@
 // عمل بدون إنترنت: يحفظ الصفحة والخطوط، ولا يتدخل أبداً في اتصال جوجل درايف
-var CACHE = 'farm-shell-v1';
+var CACHE = 'farm-shell-v2';
 var SHELL = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {
