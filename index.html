@@ -1066,6 +1066,9 @@
     .fcrsec { scroll-margin-top: 56px; margin-bottom: 14px; }
     .fcrbox { background: #ffe0b2; color: #1d2b22; border: 2px solid #ef6c00; border-radius: 14px; padding: 10px 12px; line-height: 1.6; font-size: 13px; }
     #app td[id^="fc"], #app td[id^="dc"] { color: #1d2b22; }
+
+    /* التواريخ القابلة للتعديل بالضغط */
+    #app small[id^="dd"], #app small[id^="mdd"], #app small[id^="ndd"], #app td[id^="md"], #app td[id^="nd"] { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 </style>
 </head>
 <body>
@@ -1470,7 +1473,7 @@
       o[k] = (k == 'note' || k == 'bt' || v === '') ? v : +v;
       if (k == 'bt' || k == 'bq') delete o.src;
       var hasWF = ['ws', 'wm', 'fs', 'fm', 'note'].some(function (x) { return hasVal(o[x]); });
-      if (hasWF) { if (!o.dd) { var t = today().split('-'); o.dd = t[2] + '/' + t[1]; } } else o.dd = '';
+      if (hasWF) { if (!o.dd) { o.dd = dayDate(b, i); } } else o.dd = '';
       var e = document.getElementById('dd' + i); if (e) e.textContent = dm(o.dd);
       if (hasVal(o.bt) || hasVal(o.bq)) { if (!o.bd) o.bd = today().replace(/-/g, '/'); } else o.bd = '';
       var d = document.getElementById('bd' + i); if (d) d.textContent = o.bd || '';
@@ -1516,7 +1519,7 @@
       var o = b.meds[i] = b.meds[i] || {};
       o[k] = v;
       var hasM = ['m', 'e', 'n'].some(function (x) { return String(o[x] || '').trim() !== ''; });
-      if (hasM) { if (!o.dd) { var t = today().split('-'); o.dd = t[2] + '/' + t[1]; } } else o.dd = '';
+      if (hasM) { if (!o.dd) { o.dd = dayDate(b, i); } } else o.dd = '';
       var e = document.getElementById('md' + i); if (e) e.textContent = o.dd;
       var e2 = document.getElementById('mdd' + i); if (e2) e2.textContent = o.dd;
       save();
@@ -1554,7 +1557,7 @@
       var d = nfD(b), o = d.rows[i] = d.rows[i] || {};
       o[k] = (k == 'c' && v !== '') ? +v : v;
       var hasNF = ['c', 'n', 'n2', 'n3'].some(function (x) { return hasVal(o[x]); });
-      if (hasNF) { if (!o.dd) { var t = today().split('-'); o.dd = t[2] + '/' + t[1]; } } else o.dd = '';
+      if (hasNF) { if (!o.dd) { o.dd = dayDate(b, i); } } else o.dd = '';
       var a = document.getElementById('nd' + i), c = document.getElementById('ndd' + i);
       if (a) a.textContent = o.dd;
       if (c) c.textContent = o.dd;
@@ -4059,6 +4062,54 @@ function fcrPage() {
     '<small style="display:block;margin:6px 0;color:var(--mut)">اكتب وزن العينة لكل يوم تزنه (آخر ١٠ أيام). تُحسب الزيادة بين كل وزنين، ومعها علف الفترة من صفحة الماء والعلف.</small>' +
     '<div class="tw"><table style="min-width:560px"><thead>' + dh + '</thead><tbody>' + drows + '</tbody></table></div></div>';
 }
+
+
+// --- تاريخ كل يوم: يتبع تاريخ الدورة تلقائياً، ويمكن تعديله بالضغط عليه ---
+function dayDate(b, i) {
+  var d = null;
+  if (b && /^\d{4}-\d{2}-\d{2}/.test(b.date || '')) { d = new Date(String(b.date).slice(0, 10) + 'T12:00:00'); d.setDate(d.getDate() + (+i || 1) - 1); }
+  if (!d || isNaN(d)) d = new Date();
+  return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+}
+function editDate(kind, i) {
+  var b = B(V.id); if (!b) return;
+  var store;
+  if (kind === 'wf') store = (b.wf = b.wf || {});
+  else if (kind === 'med') store = (b.meds = b.meds || {});
+  else store = nfD(b).rows;
+  var o = store[i] = store[i] || {};
+  function apply(dd) {
+    o.dd = dd; save();
+    var ids = kind === 'wf' ? ['dd' + i] : kind === 'med' ? ['md' + i, 'mdd' + i] : ['nd' + i, 'ndd' + i];
+    ids.forEach(function (id) { var e = document.getElementById(id); if (e) e.textContent = kind === 'wf' ? dm(dd) : dd; });
+    toast('تم تعديل التاريخ');
+  }
+  var yr = (/^\d{4}/.test(b.date || '') ? String(b.date).slice(0, 4) : String(new Date().getFullYear()));
+  var m = /^(\d{1,2})\/(\d{1,2})/.exec(o.dd || dayDate(b, i));
+  var inp = document.createElement('input');
+  inp.type = 'date'; inp.style.cssText = 'position:fixed;left:50%;top:50%;opacity:0;width:1px;height:1px';
+  if (m) inp.value = yr + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+  inp.onchange = function () { var p = inp.value.split('-'); if (p.length === 3) apply(p[2] + '/' + p[1]); inp.remove(); };
+  inp.onblur = function () { setTimeout(function () { inp.remove(); }, 300); };
+  document.body.appendChild(inp);
+  try { inp.focus(); inp.showPicker(); }
+  catch (e) {
+    inp.remove();
+    var t = prompt('اكتب التاريخ (يوم/شهر) مثل 12/12', o.dd || '');
+    if (t) {
+      t = String(t).replace(/[٠-٩]/g, function (c) { return c.charCodeAt(0) - 1632; }).replace(/[-.]/g, '/').trim();
+      var q = /^(\d{1,2})\/(\d{1,2})/.exec(t);
+      if (q) apply(('0' + q[1]).slice(-2) + '/' + ('0' + q[2]).slice(-2)); else toast('صيغة غير صحيحة');
+    }
+  }
+}
+document.addEventListener('click', function (e) {
+  var t = e.target, id = t && t.id, m = id && /^(dd|mdd|ndd|md|nd)(\d+)$/.exec(id);
+  if (!m || !t.closest('#app') || V.n !== 'sec') return;
+  var kind = (m[1] === 'dd') ? 'wf' : (m[1] === 'mdd' || m[1] === 'md') ? 'med' : 'nf';
+  if ((kind === 'wf' && V.k !== 'water') || (kind === 'med' && V.k !== 'meds') || (kind === 'nf' && V.k !== 'dead')) return;
+  editDate(kind, +m[2]);
+});
 
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       window.addEventListener('load', function () {
