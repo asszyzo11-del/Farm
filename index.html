@@ -1069,6 +1069,31 @@
 
     /* التواريخ القابلة للتعديل بالضغط */
     #app small[id^="dd"], #app small[id^="mdd"], #app small[id^="ndd"], #app td[id^="md"], #app td[id^="nd"] { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+
+    /* الآلة الحاسبة */
+    .calc { max-width: 420px; margin: 8px auto; }
+    .calc-scr { background: var(--sf); border: 2px solid #111; border-radius: 14px; padding: 10px 14px; margin-bottom: 10px; min-height: 124px; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; direction: ltr; text-align: right; }
+    .calc-prev, .calc-expr, .calc-res { direction: ltr; unicode-bidi: bidi-override; text-align: right; overflow-x: auto; white-space: nowrap; }
+    .calc-prev { font-size: 14px; color: var(--mut); min-height: 20px; }
+    .calc-expr { font-size: 32px; font-weight: 800; line-height: 1.3; }
+    .calc-res { font-size: 20px; font-weight: 800; color: var(--g); min-height: 28px; }
+    .calc-pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .calc-k { height: 60px; font-size: 24px; font-weight: 800; border-radius: 14px; border: 1.5px solid var(--ln); background: var(--sf); color: var(--ink); touch-action: manipulation; padding: 0; }
+    .calc-k:active { transform: translateY(1px); filter: brightness(.92); }
+    .calc-k.fn { background: var(--gl); color: var(--ink); font-size: 18px; }
+    .calc-k.op { background: var(--g); color: #fff; }
+    .calc-k.eq { background: var(--y); color: #111; }
+    :root[data-theme="dark"] .calc-k.op { color: #0c1710; }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .calc-k.op { color: #0c1710; } }
+    .calc-copy { width: 100%; margin-top: 10px; padding: 12px; font-size: 14px; }
+
+    /* عدّاد الأيام وشريط النص الطويل */
+    .age-tag { cursor: pointer; border: 1px dashed var(--g); }
+    .card[role=button] { cursor: pointer; font-weight: 700; }
+    #ltbar { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 9998; max-height: 24vh; overflow: auto; background: var(--sf); color: var(--ink); border-top: 2px solid var(--g); padding: 6px 12px 8px; direction: rtl; box-shadow: 0 -3px 10px rgba(0, 0, 0, .18); }
+    #ltbar small { display: block; color: var(--mut); font-size: 10.5px; font-weight: 700; margin-bottom: 2px; }
+    #ltbar #ltt { font-size: 15px; font-weight: 700; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+    body.lt-on input, body.lt-on textarea { scroll-margin-bottom: 130px; }
 </style>
 </head>
 <body>
@@ -1309,13 +1334,14 @@
         var p = b.count ? (d / b.count * 100).toFixed(1).replace('.', '٫') : '٠';
         var netTxt = f.sales || f.totalCosts ? ' · صافي: <b style="display:inline;font-size:12px;color:' + (f.net >= 0 ? '#1e9e4a' : 'var(--r)') + '">' + n(f.net) + ' ج</b>' : '';
         var dedTxt = f.effectiveMedDeduction > 0 ? ' · <span style="color:var(--g);font-weight:700">خصم أدوية متبقية ' + n(f.effectiveMedDeduction) + ' ج</span>' : '';
-        return '<button class="card" onclick="go(\'cycle\',' + b.id + ')"><span class="tag">اليوم ' + n(age(b.date)) + '</span><b>' + esc(b.name) + '</b><small>' + (b.count ? n(alive) + ' طائر متبقي · نافق ' + n(d) + ' (' + p + '٪)' + netTxt + dedTxt : 'اضغط لإدخال بيانات الدورة') + '</small></button>';
+        return '<div class="card" role="button" tabindex="0" onclick="go(\'cycle\',' + b.id + ')"><span class="tag age-tag" onclick="event.stopPropagation();askAgeStart(' + b.id + ')" title="تعديل تاريخ بدء العدّ">اليوم ' + n(ageDays(b)) + ' ✎</span><b>' + esc(b.name) + '</b><small>' + (b.count ? n(alive) + ' طائر متبقي · نافق ' + n(d) + ' (' + p + '٪)' + netTxt + dedTxt : 'اضغط لإدخال بيانات الدورة') + '</small></div>';
       }).join('') : '<div class="empty">لا توجد دورات مسجلة حالياً.</div>';
 
       return '<div class="credit">تصميم المهندس محمد الترباني</div>' +
         '<div class="hd"><h1 class="app" style="margin:0">إدارة مزرعتي</h1><button class="sec-btn" onclick="toggleTheme()">🌓 المظهر</button></div>' +
         backupBanner() + cloudPanelHtml() + '<h2>الدورة الحالية والدورات السابقة</h2>' + list +
         '<button class="card" style="text-align:center;background:var(--gl);color:var(--g)" onclick="go(\'new\')"><b>+ إضافة دورة جديدة</b></button>' +
+        '<button class="card" style="text-align:center;background:var(--gl);color:var(--g)" onclick="go(\'sec\',0,\'calc\')"><b>🧮 الآلة الحاسبة</b></button>' +
         '<div class="tools">' +
         '<button class="sec-btn" onclick="exportBackup()">💾 حفظ نسخة احتياطية</button>' +
         '<label class="sec-btn" style="display:inline-flex;align-items:center;cursor:pointer;margin:0">📂 استرجاع نسخة<input type="file" accept=".json" style="display:none" onchange="importBackup(event)"></label>' +
@@ -1418,7 +1444,7 @@
         summary +
         deductionBanner +
         '<div class="bn">القوائم الرئيسية</div><div class="mg2"><div><div class="m c1">السجل اليومي</div>' + mb('water', 'c2') + mb('meds', 'c3') + mb('dead', 'c4') + mb('fcr', 'c6', 'الأوزان الأسبوعية · أبيع أم أكمل؟') + mb('sales', 'c5') + mb('guide', 'c7', 'مرجع معلومات الدواجن') + '</div><div><div class="m c8">مصروفات الدورة</div>' + mb('costs', 'c6', 'الكتاكيت، العلف، الغاز، الأدوية، النشارة، مرتب عامل، النثريات') + mb('left', 'c7') + '<button class="m c3" onclick="go(\'sec\',0,\'traders\')">مبايعات التجار<small>بطاقات التجار · وزن · إجمالي · سعر اليوم</small></button>' + '</div></div>' +
-        '<div class="bn" style="background:#2e7d32">بيانات الدورة</div><div class="fs">' + rows + chickRow + '</div>';
+        '<div class="bn" style="background:#2e7d32">بيانات الدورة</div><div class="fs">' + rows + ageRowHtml(b) + chickRow + '</div>';
     }
 
     // --- Daily Water & Feed Screen ---
@@ -3162,6 +3188,7 @@
       if (V.k == 'guide') return guidePage();
       if (V.k == 'gdis') return gdisPage();
       if (V.k == 'gdrug') return gdrugPage();
+      if (V.k == 'calc') return calcPage();
       return home();
     }
 
@@ -3941,10 +3968,16 @@ function fcrNum(v) {
   if (v === '') return '';
   var x = parseFloat(v); return isNaN(x) ? '' : x;
 }
-function fcrD(b) { b.fcr = b.fcr || {}; b.fcr.w = b.fcr.w || {}; b.fcr.std = b.fcr.std || {}; b.fcr.dw = b.fcr.dw || {}; b.fcr.sell = b.fcr.sell || {}; return b.fcr; }
+function fcrD(b) { b.fcr = b.fcr || {}; b.fcr.w = b.fcr.w || {}; b.fcr.std = b.fcr.std || {}; b.fcr.dw = b.fcr.dw || {}; b.fcr.sell = b.fcr.sell || {}; b.fcr.lo = b.fcr.lo || {}; return b.fcr; }
 function fcrFeedDay(b, i) { var o = (b.wf && b.wf[i]) || {}; return (+o.fs || 0) + (+o.fm || 0); }
 function fcrFeedRange(b, a, z) { var t = 0; for (var i = Math.max(1, a); i <= z; i++) t += fcrFeedDay(b, i); return t; }
 function fcrDeadTo(b, a) { var r = (b.nf && b.nf.rows) || {}, t = 0; for (var k in r) { if (+k <= a) t += (+r[k].c || 0); } return t; }
+function fcrLastDay(b) {
+  var last = 0, w = b.wf || {}, r = (b.nf && b.nf.rows) || {}, k;
+  for (k in w) { if (((+w[k].fs || 0) + (+w[k].fm || 0)) > 0) last = Math.max(last, +k); }
+  for (k in r) { if (hasVal(r[k].c)) last = Math.max(last, +k); }
+  return last;
+}
 function fcrAlive(b, a) { var c = +b.count || 0; return c ? Math.max(c - fcrDeadTo(b, a), 0) : 0; }
 function fcrFeedPrice(b) {
   var f = (b.cx && b.cx.feed) || {}, bags = 0, money = 0;
@@ -3952,18 +3985,20 @@ function fcrFeedPrice(b) {
   return bags ? money / (bags * 50) : 0;
 }
 function fcrCompute(b) {
-  var d = fcrD(b), out = { w: {}, dec: {}, days: [] }, prev = 0;
+  var d = fcrD(b), out = { w: {}, dec: {}, days: [] }, prev = 0, lastDay = fcrLastDay(b);
   FCR_AGES.forEach(function (a) {
-    var o = d.w[a] || {}, smp = [+o.s || 0, +o.m || 0, +o.l || 0].filter(function (x) { return x > 0; });
-    var auto = smp.length ? smp.reduce(function (x, y) { return x + y; }, 0) / smp.length : 0;
+    var o = d.w[a] || {};
+    var auto = (+o.m > 0) ? +o.m : 0;
     var w = (+o.w > 0) ? +o.w : auto, r = { auto: auto, w: w };
-    if (a > 1) {
-      var cumF = fcrFeedRange(b, 1, a), wkF = fcrFeedRange(b, a - 6, a), alive = fcrAlive(b, a);
+    if (a > 1 && a <= lastDay) {
+      var lo = Math.abs(+d.lo[a] || 0), loPrev = a > 7 ? Math.abs(+d.lo[a - 7] || 0) : 0;
+      var cumF = fcrFeedRange(b, 1, a) - lo, wkG = fcrFeedRange(b, a - 6, a), wkF = wkG - lo + loPrev, alive = fcrAlive(b, a);
       var sd = d.std[a], std = (sd !== undefined && sd !== '') ? +sd : FCR_STD[a];
-      r.dead = fcrDeadTo(b, a); r.wkF = wkF; r.alive = alive; r.std = std;
+      r.dead = fcrDeadTo(b, a); r.wkF = wkG; r.wkNet = wkF; r.lo = lo; r.alive = alive; r.std = std;
       r.fb = alive ? cumF * 1000 / alive : 0;
-      r.fcr = (w > 0 && r.fb > 0) ? r.fb / w : 0;
-      r.exp = (r.fb > 0 && std > 0) ? r.fb / std : 0;
+      var cw = +((d.w[1] || {}).w) || 0; r.cw = cw;
+      r.fcr = (w > cw && r.fb > 0) ? r.fb / (w - cw) : 0;
+      r.exp = (r.fb > 0 && std > 0) ? r.fb / std + cw : 0;
       r.gain = (w > 0 && prev > 0) ? w - prev : null;
       var wf = alive ? wkF * 1000 / alive : 0;
       r.wfcr = (r.gain > 0 && wf > 0) ? wf / r.gain : 0;
@@ -3984,7 +4019,7 @@ function fcrCompute(b) {
 }
 function setFcr(a, k, v) {
   var b = B(V.id); if (!b) return; var d = fcrD(b), x = fcrNum(v);
-  if (k === 'std') d.std[a] = x; else { d.w[a] = d.w[a] || {}; d.w[a][k] = x; }
+  if (k === 'std') d.std[a] = x; else if (k === 'lo') d.lo[a] = x; else { d.w[a] = d.w[a] || {}; d.w[a][k] = x; }
   save(); fcrRefresh();
 }
 function setSell(k, v) { var b = B(V.id); if (!b) return; fcrD(b).sell[k] = fcrNum(v); save(); fcrRefresh(); }
@@ -3995,7 +4030,7 @@ function fcrRefresh() {
   var b = B(V.id); if (!b) return; var o = fcrCompute(b);
   FCR_AGES.forEach(function (a) {
     if (a === 1) return; var r = o.w[a], ok = r.fcr > 0 && r.std > 0;
-    fcrSet('fc' + a + '_dead', fx(r.dead)); fcrSet('fc' + a + '_wkF', fx(r.wkF, 1)); fcrSet('fc' + a + '_alive', r.alive ? fx(r.alive) : '·');
+    fcrSet('fc' + a + '_dead', fx(r.dead)); fcrSet('fc' + a + '_wkF', fx(r.wkF, 1)); fcrSet('fc' + a + '_net', fx(r.wkNet, 1)); fcrSet('fc' + a + '_alive', r.alive ? fx(r.alive) : '·');
     fcrSet('fc' + a + '_fb', r.fb > 0 ? fx(r.fb) : '·');
     fcrSet('fc' + a + '_fcr', r.fcr > 0 ? fx(r.fcr, 2) : '·', ok ? (r.fcr <= r.std ? '#bfe8c4' : '#f6c3bd') : '#dde8dd');
     fcrSet('fc' + a + '_exp', r.exp > 0 ? fx(r.exp) : '·');
@@ -4024,23 +4059,23 @@ function fcrRefresh() {
 }
 function fcrPage() {
   var b = B(V.id); if (!b) { V.n = 'home'; return home(); }
-  var d = fcrD(b), cur = Math.max(1, age(b.date)), CS = '<input class="q" type="text" inputmode="decimal"';
+  var d = fcrD(b), cur = Math.max(1, age(b.date) + 1), CS = '<input class="q" type="text" inputmode="decimal"';
   function inp(a, k, extra) { var v = (d.w[a] || {})[k]; return '<td>' + CS + ' value="' + esc(v === undefined ? '' : v) + '" ' + (extra || '') + ' oninput="setFcr(' + a + ',\'' + k + '\',this.value)"></td>'; }
   function c(id, bg) { return '<td id="' + id + '" style="background:' + bg + ';font-weight:700;padding:0 6px">·</td>'; }
   var rows = FCR_AGES.map(function (a) {
     var tdA = '<td style="background:var(--gl);font-weight:800">' + fx(a) + '</td>';
-    if (a === 1) return '<tr>' + tdA + '<td colspan="3" style="font-size:11px;color:var(--mut)">وزن الكتكوت عند الاستلام (جم)</td>' + inp(1, 'w', 'id="fcw1"') + '<td colspan="9"></td></tr>';
+    if (a === 1) return '<tr>' + tdA + '<td colspan="3" style="font-size:11px;color:var(--mut)">وزن الكتكوت عند الاستلام (جم)</td>' + inp(1, 'w', 'id="fcw1"') + '<td colspan="11"></td></tr>';
     var sd = d.std[a], sv = (sd !== undefined && sd !== '') ? sd : FCR_STD[a];
     return '<tr>' + tdA + inp(a, 's') + inp(a, 'm') + inp(a, 'l') + inp(a, 'w', 'id="fcw' + a + '" placeholder="—"') +
-      c('fc' + a + '_dead', '#fff9c4') + c('fc' + a + '_wkF', '#fff9c4') + c('fc' + a + '_alive', '#fff9c4') +
+      c('fc' + a + '_dead', '#fff9c4') + '<td id="fc' + a + '_wkF" style="background:#fff9c4;font-weight:700;padding:0 2px;font-size:11px">·</td>' + '<td style="background:#ffe08a">' + CS + ' value="' + esc(d.lo[a] === undefined ? '' : d.lo[a]) + '" oninput="setFcr(' + a + ',\'lo\',this.value)"></td>' + c('fc' + a + '_net', '#fff9c4') + c('fc' + a + '_alive', '#fff9c4') +
       c('fc' + a + '_fb', '#dde8dd') + c('fc' + a + '_fcr', '#dde8dd') +
       '<td style="background:#dde8dd">' + CS + ' value="' + esc(sv) + '" oninput="setFcr(' + a + ',\'std\',this.value)"></td>' +
       c('fc' + a + '_exp', '#e8dcf7') + c('fc' + a + '_gain', '#e8dcf7') + c('fc' + a + '_wfcr', '#e8dcf7') + '</tr>';
   }).join('');
   var th = function (t, bg, cs) { return '<th style="background:' + bg + ';padding:4px 6px"' + (cs ? ' colspan="' + cs + '"' : '') + '>' + t + '</th>'; };
   var head = '<tr>' + th('العمر (يوم)', '#FFF176') + th('الأصغر', '#CCEEFF') + th('المتوسط', '#CCEEFF') + th('الأكبر', '#CCEEFF') + th('متوسط الوزن', '#CCEEFF') +
-    th('نافق تراكمي', '#FFF176') + th('علف الأسبوع (كجم)', '#FFF176') + th('الطيور الحية', '#FFF176') +
-    th('علف الطائر (جم)', '#cfe3cf') + th('الفعلي', '#cfe3cf') + th('القياسي', '#cfe3cf') +
+    th('نافق تراكمي', '#FFF176') + '<th style="background:#FFF176;padding:4px 2px;font-size:10px;width:52px">علف الأسبوع (كجم)</th>' + th('ناقص: متبقي بالعلافات (كجم)', '#ffe08a') + th('صافي علف الأسبوع (كجم)', '#FFF176') + th('الطيور الحية', '#FFF176') +
+    th('علف الطائر (جم)', '#cfe3cf') + th('المعامل الفعلي', '#cfe3cf') + th('المعامل القياسي', '#cfe3cf') +
     th('الوزن المتوقع (جم)', '#d8c7f0') + th('زيادة الوزن', '#d8c7f0') + th('معامل الأسبوع', '#d8c7f0') + '</tr>';
   var from = Math.max(1, cur - 9), drows = '';
   for (var day = cur; day >= from; day--) {
@@ -4053,8 +4088,8 @@ function fcrPage() {
   return back('cycle') + '<h1>معامل التحويل وقرار البيع</h1><small>' + esc(b.name) + '</small>' +
     '<div class="fcrtabs"><button type="button" onclick="fcrJump(\'fcrW\')">📊 معامل التحويل</button><button type="button" onclick="fcrJump(\'fcrS\')">⚖️ أبيع أم أكمل؟</button></div>' +
     '<div id="fcrW" class="fcrsec"><div class="bn" style="background:#2e7d32">معامل التحويل الأسبوعي</div>' +
-    '<small style="display:block;margin:4px 0 6px;color:var(--mut)">اكتب أوزان العينات (متوسط كل عينة). العلف والنافق والطيور تُحسب تلقائياً من صفحتي الماء والعلف والنافق.</small>' +
-    '<div class="tw"><table style="min-width:1000px"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div></div>' +
+    '<small style="display:block;margin:4px 0 6px;color:var(--mut)">اكتب أوزان العينات (متوسط كل عينة). العلف والنافق والطيور تُحسب تلقائياً من صفحتي الماء والعلف والنافق، وكل أسبوع يمتلئ تلقائياً بعد اكتماله في السجل. اكتب في «ناقص» كمية العلف الباقية في العلافات آخر الأسبوع، فتُخصم من علف الأسبوع (وتُضاف للأسبوع التالي لأنها تؤكل فيه). المعامل الفعلي = علف الطائر ÷ (متوسط الوزن − وزن الكتكوت)، والوزن المتوقع = (علف الطائر ÷ القياسي) + وزن الكتكوت (من صف يوم ١).</small>' +
+    '<div class="tw"><table style="min-width:1150px"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div></div>' +
     '<div id="fcrS" class="fcrsec"><div class="bn" style="background:#ef6c00">أبيع أم أكمل؟</div>' +
     '<div class="grid" style="margin:8px 0"><label class="f"><span>سعر كيلو الفراخ الحي</span>' + CS + ' value="' + esc(d.sell.price === undefined ? '' : d.sell.price) + '" oninput="setSell(\'price\',this.value)"></label>' +
     '<label class="f"><span>سعر كيلو العلف</span>' + CS + ' id="fcrFp" value="' + esc(d.sell.fp === undefined ? '' : d.sell.fp) + '" oninput="setSell(\'fp\',this.value)"></label></div>' +
@@ -4110,6 +4145,238 @@ document.addEventListener('click', function (e) {
   if ((kind === 'wf' && V.k !== 'water') || (kind === 'med' && V.k !== 'meds') || (kind === 'nf' && V.k !== 'dead')) return;
   editDate(kind, +m[2]);
 });
+
+
+// --- الآلة الحاسبة ---
+var CALC = { e: '', prev: '', done: false };
+function calcAr(s) {
+  return String(s).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.charAt(+d); }).replace(/\./g, '٫').replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−');
+}
+function calcStr(v) {
+  var s = v.toFixed(8).replace(/\.?0+$/, '');
+  return (s === '' || s === '-0') ? '0' : s;
+}
+function calcEval(src) {
+  var s = String(src).replace(/[+\-*\/.]+$/, ''), i = 0, pf = false;
+  if (s === '' || s === '-') return null;
+  function num() {
+    var neg = false;
+    while (s.charAt(i) === '-') { neg = !neg; i++; }
+    var m = /^\d*\.?\d*/.exec(s.slice(i))[0];
+    if (m === '' || m === '.') throw 0;
+    i += m.length;
+    var v = parseFloat(m), hadPct = false;
+    while (s.charAt(i) === '%') { v /= 100; i++; hadPct = true; }
+    pf = hadPct;
+    return neg ? -v : v;
+  }
+  function term() {
+    var v = num(), p = pf;
+    while (s.charAt(i) === '*' || s.charAt(i) === '/') {
+      var o = s.charAt(i++), r = num();
+      if (o === '/' && r === 0) throw 1;
+      v = o === '*' ? v * r : v / r;
+      p = false;
+    }
+    pf = p;
+    return v;
+  }
+  function expr() {
+    var v = term();
+    while (s.charAt(i) === '+' || s.charAt(i) === '-') {
+      var o = s.charAt(i++), r = term();
+      if (pf) r = v * r; // مثال: ٢٠٠ + ١٠٪ = ٢٢٠
+      v = o === '+' ? v + r : v - r;
+    }
+    return v;
+  }
+  try {
+    var out = expr();
+    return (i < s.length) ? NaN : out;
+  } catch (e) { return NaN; }
+}
+function calcView() {
+  var c = CALC, v = c.e ? calcEval(c.e) : null, ok = (v !== null && isFinite(v));
+  var hasOp = /[+*\/%]/.test(c.e) || /.-/.test(c.e);
+  return {
+    prev: c.prev ? calcAr(c.prev) : '',
+    expr: c.e ? calcAr(c.e) : '٠',
+    res: (ok && hasOp && !c.done) ? '= ' + Number(calcStr(v)).toLocaleString('ar-EG', { maximumFractionDigits: 8 }) : ''
+  };
+}
+function calcRefresh() {
+  var w = calcView();
+  var a = document.getElementById('calcPrev'), b = document.getElementById('calcExpr'), r = document.getElementById('calcRes');
+  if (a) a.textContent = w.prev;
+  if (b) b.textContent = w.expr;
+  if (r) r.textContent = w.res;
+}
+function calcKey(k) {
+  var c = CALC, last = c.e.charAt(c.e.length - 1);
+  if (k === 'AC') { c.e = ''; c.prev = ''; c.done = false; }
+  else if (k === 'DEL') {
+    if (c.done) { c.e = ''; c.prev = ''; c.done = false; } else c.e = c.e.slice(0, -1);
+  }
+  else if (k === '=') {
+    var v = calcEval(c.e);
+    if (v === null) return;
+    if (!isFinite(v)) { toast('عملية غير صحيحة'); return; }
+    c.prev = c.e.replace(/[+\-*\/.]+$/, '') + ' =';
+    c.e = calcStr(v);
+    c.done = true;
+  }
+  else if (k === '%') {
+    if (/\d$/.test(c.e) || last === '%') { if (last !== '%') { c.e += '%'; c.done = false; } }
+  }
+  else if (k === '+' || k === '-' || k === '*' || k === '/') {
+    c.done = false;
+    if (c.e === '') { if (k === '-') c.e = '-'; return calcRefresh(); }
+    if (c.e === '-') return;
+    if (/[+\-*\/]$/.test(c.e)) c.e = c.e.slice(0, -1) + k;
+    else if (last === '.') c.e = c.e.slice(0, -1) + k;
+    else c.e += k;
+  }
+  else {
+    // رقم أو علامة عشرية
+    if (c.done) { c.e = ''; c.prev = ''; c.done = false; last = ''; }
+    if (last === '%') return;
+    var seg = c.e.split(/[+\-*\/]/).pop();
+    if (k === '.') {
+      if (seg.indexOf('.') > -1) return;
+      c.e += (seg === '' ? '0.' : '.');
+    } else {
+      if (seg === '0') c.e = c.e.slice(0, -1);
+      c.e += k;
+    }
+  }
+  calcRefresh();
+}
+function calcCopy() {
+  var v = calcEval(CALC.e);
+  if (v === null || !isFinite(v)) { toast('لا توجد نتيجة للنسخ'); return; }
+  var t = calcStr(v);
+  function fb() {
+    var ta = document.createElement('textarea');
+    ta.value = t; ta.style.cssText = 'position:fixed;opacity:0;left:0;top:0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('تم نسخ النتيجة: ' + calcAr(t)); } catch (e) { toast('تعذر النسخ'); }
+    ta.remove();
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).then(function () { toast('تم نسخ النتيجة: ' + calcAr(t)); }, fb);
+  } else fb();
+}
+function calcPage() {
+  function bt(k, label, cls, span) {
+    return '<button type="button" class="calc-k ' + cls + '"' + (span ? ' style="grid-column:span ' + span + '"' : '') + ' onclick="calcKey(\'' + k + '\')">' + label + '</button>';
+  }
+  var D = function (d) { return bt(d, calcAr(d), 'num'); };
+  var w = calcView();
+  return back('home') + '<h1>🧮 الآلة الحاسبة</h1>' +
+    '<div class="calc">' +
+    '<div class="calc-scr"><div id="calcPrev" class="calc-prev">' + w.prev + '</div><div id="calcExpr" class="calc-expr">' + w.expr + '</div><div id="calcRes" class="calc-res">' + w.res + '</div></div>' +
+    '<div class="calc-pad" dir="ltr">' +
+    bt('AC', 'مسح', 'fn') + bt('DEL', '⌫', 'fn') + bt('%', '٪', 'fn') + bt('/', '÷', 'op') +
+    D('7') + D('8') + D('9') + bt('*', '×', 'op') +
+    D('4') + D('5') + D('6') + bt('-', '−', 'op') +
+    D('1') + D('2') + D('3') + bt('+', '+', 'op') +
+    bt('0', calcAr('0'), 'num', 2) + bt('.', '٫', 'num') + bt('=', '=', 'eq') +
+    '</div>' +
+    '<button type="button" class="sec-btn calc-copy" onclick="calcCopy()">📋 نسخ النتيجة</button>' +
+    '<small style="display:block;margin-top:8px;color:var(--mut)">٪ بعد رقم تعني نسبة منه: ٢٠٠ + ١٠٪ = ٢٢٠، و٢٠٠ × ١٠٪ = ٢٠.</small>' +
+    '</div>';
+}
+
+
+// --- عدّاد أيام الدورة (منفصل عن تاريخ الدورة): اليوم الأول = تاريخ البدء ثم يزيد تلقائياً ---
+function ageDays(b) {
+  var s = (b && (b.ageStart || b.date)) || '';
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (!m) return 0;
+  var st = new Date(+m[1], +m[2] - 1, +m[3]), now = new Date();
+  var td = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.max(0, Math.round((td - st) / 864e5) + 1);
+}
+function setAgeStart(id, v) {
+  var b = B(id); if (!b) return;
+  b.ageStart = v || '';
+  var y = window.scrollY;
+  save('تم تحديث تاريخ بدء العدّ');
+  renderWithScroll(y);
+}
+function askAgeStart(id) {
+  var b = B(id), m = document.getElementById('modal'); if (!b || !m) return;
+  m.innerHTML = '<div class="modal-bg"><div class="modal-box"><b>📅 تاريخ بدء عدّ الأيام</b>' +
+    '<p style="font-size:13px;color:var(--mut);margin:8px 0">اليوم الأول هو التاريخ المختار، ثم يزيد العدد تلقائياً كل يوم. منفصل تماماً عن تاريخ الدورة وباقي السجلات.' + (b.ageStart ? '' : '<br>(حالياً يتبع تاريخ الدورة)') + '</p>' +
+    '<input id="ageStartInp" type="date" value="' + esc(b.ageStart || b.date || today()) + '">' +
+    '<div class="modal-actions"><button onclick="saveAgeStartModal(' + id + ')">حفظ</button>' +
+    '<button class="sec-btn" onclick="closeModal();setAgeStart(' + id + ',\'\')">تلقائي</button>' +
+    '<button class="sec-btn" onclick="closeModal()">إلغاء</button></div></div></div>';
+}
+function saveAgeStartModal(id) {
+  var i = document.getElementById('ageStartInp'), v = i ? i.value : '';
+  closeModal();
+  setAgeStart(id, v);
+}
+function ageRowHtml(b) {
+  return '<label class="f"><span>تاريخ بدء عدّ الأيام (للعرض في الرئيسية فقط)</span><input type="date" value="' + esc(b.ageStart || '') + '" onchange="setAgeStart(' + b.id + ',this.value)"></label>' +
+    '<div class="f"><span>عدد أيام الدورة (تلقائي)</span><b style="padding:6px 8px;display:flex;align-items:center">' + n(ageDays(b)) + ' يوم' + (b.ageStart ? '' : ' · يتبع تاريخ الدورة') + '</b></div>';
+}
+
+// --- عرض النص كاملاً عند الضغط على أي خانة نصية طويلة ---
+(function () {
+  var bar = null, cur = null, cv = null;
+  function isText(el) {
+    if (!el || !el.tagName) return false;
+    if (el.tagName === 'TEXTAREA') return true;
+    return el.tagName === 'INPUT' && el.type === 'text' && !el._sx && !el.hasAttribute('data-sx') && !el.readOnly;
+  }
+  function over(el) {
+    if (el.tagName === 'TEXTAREA') return el.scrollHeight > el.clientHeight + 2;
+    try {
+      cv = cv || document.createElement('canvas').getContext('2d');
+      var cs = getComputedStyle(el);
+      cv.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+      var w = cv.measureText(el.value).width;
+      return w > el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 2;
+    } catch (e) { return el.scrollWidth > el.clientWidth + 1; }
+  }
+  function pos() {
+    if (bar && window.visualViewport) { var v = visualViewport; bar.style.bottom = Math.max(0, innerHeight - v.height - v.offsetTop) + 'px'; }
+  }
+  function mk() {
+    bar = document.createElement('div'); bar.id = 'ltbar';
+    bar.innerHTML = '<small>النص كاملاً</small><div id="ltt" dir="auto"></div>';
+    bar.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    document.body.appendChild(bar);
+    if (window.visualViewport) { visualViewport.addEventListener('resize', pos); visualViewport.addEventListener('scroll', pos); }
+  }
+  function hide() { if (bar) bar.style.display = 'none'; document.body.classList.remove('lt-on'); }
+  function refresh() {
+    if (!cur) return;
+    if (cur.value && over(cur)) {
+      if (!bar) mk();
+      var fresh = bar.style.display !== 'block';
+      document.getElementById('ltt').textContent = cur.value;
+      bar.style.display = 'block';
+      document.body.classList.add('lt-on');
+      pos();
+      bar.scrollTop = bar.scrollHeight;
+      if (fresh) setTimeout(function () { if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, 300);
+    } else hide();
+  }
+  document.addEventListener('focusin', function (e) {
+    if (!isText(e.target)) return;
+    cur = e.target; refresh();
+  });
+  document.addEventListener('input', function (e) { if (e.target === cur) refresh(); }, true);
+  document.addEventListener('focusout', function (e) {
+    if (e.target !== cur) return;
+    cur = null;
+    setTimeout(function () { if (!cur) hide(); }, 150);
+  });
+  setInterval(function () { if (cur && !cur.isConnected) { cur = null; hide(); } }, 1500);
+})();
 
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       window.addEventListener('load', function () {
