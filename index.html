@@ -1296,6 +1296,15 @@
       return Math.max(0, Math.floor((Date.now() - dt) / 864e5));
     }
 
+    function ageDays(b) {
+      var s = (b && (b.ageStart || b.date)) || '';
+      var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+      if (!m) return 0;
+      var st = new Date(+m[1], +m[2] - 1, +m[3]), now = new Date();
+      var td = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      return Math.max(0, Math.round((td - st) / 864e5) + 1);
+    }
+
     function go(name, id, k) {
       V = { n: name, id: (id !== undefined && id !== null && id !== 0) ? id : V.id, k: k, filter: 'الكل', activeCat: null };
       render();
@@ -4289,14 +4298,6 @@ function calcPage() {
 
 
 // --- عدّاد أيام الدورة (منفصل عن تاريخ الدورة): اليوم الأول = تاريخ البدء ثم يزيد تلقائياً ---
-function ageDays(b) {
-  var s = (b && (b.ageStart || b.date)) || '';
-  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-  if (!m) return 0;
-  var st = new Date(+m[1], +m[2] - 1, +m[3]), now = new Date();
-  var td = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.max(0, Math.round((td - st) / 864e5) + 1);
-}
 function setAgeStart(id, v) {
   var b = B(id); if (!b) return;
   b.ageStart = v || '';
