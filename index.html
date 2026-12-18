@@ -1094,6 +1094,22 @@
     #ltbar small { display: block; color: var(--mut); font-size: 10.5px; font-weight: 700; margin-bottom: 2px; }
     #ltbar #ltt { font-size: 15px; font-weight: 700; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
     body.lt-on input, body.lt-on textarea { scroll-margin-bottom: 130px; }
+
+    /* الحاسبة العايمة */
+    #fcalc { position: fixed; z-index: 10000; left: 0; top: 0; direction: ltr; }
+    #fcalc .fc-bub { width: 46px; height: 46px; border-radius: 50%; background: var(--g); color: var(--sf); font-size: 22px; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 10px rgba(0, 0, 0, .35); border: 2px solid var(--sf); touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+    #fcalc .fc-bar { display: none; width: min(96vw, 360px); background: var(--sf); color: var(--ink); border: 2px solid var(--g); border-radius: 14px; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); padding: 6px; }
+    #fcalc .fc-r1 { display: flex; align-items: center; gap: 4px; }
+    #fcalc .fc-hd { width: 30px; height: 34px; display: flex; align-items: center; justify-content: center; font-size: 22px; color: var(--mut); touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+    #fcalc #fcIn { flex: 1; min-width: 0; width: auto; height: 34px; font-size: 16px; font-weight: 800; direction: ltr; text-align: left; padding: 0 8px; border-radius: 8px; border: 1px solid var(--ln); background: var(--bg); color: var(--ink); }
+    #fcalc .fc-res { min-width: 56px; max-width: 120px; font-size: 15px; font-weight: 800; color: var(--g); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+    #fcalc button { font-family: inherit; padding: 0; border-radius: 9px; touch-action: manipulation; }
+    #fcalc .fc-min { width: 30px; height: 34px; background: none; color: var(--mut); font-size: 18px; }
+    #fcalc .fc-r2 { display: flex; gap: 4px; margin-top: 5px; }
+    #fcalc .fc-r2 button { height: 32px; font-size: 18px; font-weight: 800; }
+    #fcalc .fc-op { flex: 0 0 34px; background: var(--g); color: var(--sf); }
+    #fcalc .fc-ac { flex: 1; background: var(--gl); color: var(--ink); border: 1px solid var(--ln); font-size: 12px !important; }
+    @media print { #fcalc { display: none; } }
 </style>
 </head>
 <body>
@@ -3993,6 +4009,18 @@ function fcrFeedPrice(b) {
   for (var k in f) { var q = +f[k].q || 0, p = +f[k].p || 0; bags += q; money += q * p; }
   return bags ? money / (bags * 50) : 0;
 }
+function fcrFeedPriceAt(b, day) {
+  var rows = (b.cx && b.cx.feed) || {}, best = null, first = null;
+  Object.keys(rows).map(Number).sort(function (a, c) { return a - c; }).forEach(function (i) {
+    var o = rows[i]; if (!o) return;
+    var q = +o.q || 0, pr = +o.p || 0; if (!(q > 0 && pr > 0)) return;
+    var dd = feedDayFor(b, o, i), c = { day: dd, p: pr / FEED_BAG_KG, d: o.d || '' };
+    if (!first || dd < first.day) first = c;
+    if (dd <= day && (!best || dd >= best.day)) best = c;
+  });
+  var r = best || first;
+  return r ? { p: r.p, d: r.d } : { p: 0, d: '' };
+}
 function fcrCompute(b) {
   var d = fcrD(b), out = { w: {}, dec: {}, days: [] }, prev = 0, lastDay = fcrLastDay(b);
   FCR_AGES.forEach(function (a) {
@@ -4015,14 +4043,19 @@ function fcrCompute(b) {
     if (w > 0) prev = w;
     out.w[a] = r;
   });
-  var price = +d.sell.price || 0, auto2 = fcrFeedPrice(b), fp = (+d.sell.fp > 0) ? +d.sell.fp : auto2;
-  out.fp = fp; out.fpAuto = auto2; out.price = price;
+  var price = +d.sell.price || 0, manualFp = (+d.sell.fp > 0) ? +d.sell.fp : 0;
+  out.price = price; out.manual = manualFp > 0;
   out.days = Object.keys(d.dw).map(Number).filter(function (k) { return +d.dw[k] > 0; }).sort(function (x, y) { return x - y; });
+  var pa = fcrFeedPriceAt(b, out.days.length ? out.days[out.days.length - 1] : 9999);
+  out.fpAuto = pa.p; out.fpDate = pa.d; out.fp = manualFp || pa.p;
   out.days.forEach(function (day, i) {
     if (!i) return;
     var p = out.days[i - 1], gain = d.dw[day] - d.dw[p], feed = fcrFeedRange(b, p + 1, day), alive = fcrAlive(b, day);
-    var gk = gain / 1000 * alive, val = gk * price, cost = feed * fp;
-    out.dec[day] = { gain: gain, feed: feed, alive: alive, gap: day - p, val: val, cost: cost, net: val - cost, be: gk > 0 ? cost / gk : 0 };
+    var fpd = manualFp || fcrFeedPriceAt(b, day).p;
+    var gk = gain / 1000 * alive, val = gk * price, cost = feed * fpd;
+    var fbird = alive ? feed * 1000 / alive : 0, cb = alive ? cost / alive : 0, vb = gain / 1000 * price;
+    out.dec[day] = { gain: gain, feed: feed, alive: alive, gap: day - p, fp: fpd, val: val, cost: cost, net: val - cost, be: gk > 0 ? cost / gk : 0,
+      fbird: fbird, pf: (gain > 0 && fbird > 0) ? fbird / gain : 0, cb: cb, vb: vb, nb: vb - cb };
   });
   return out;
 }
@@ -4046,13 +4079,13 @@ function fcrRefresh() {
     fcrSet('fc' + a + '_gain', r.gain !== null ? fx(r.gain) : '·'); fcrSet('fc' + a + '_wfcr', r.wfcr > 0 ? fx(r.wfcr, 2) : '·');
     var ph = document.getElementById('fcw' + a); if (ph) ph.placeholder = (r.auto > 0 && !(+((fcrD(b).w[a] || {}).w) > 0)) ? fx(r.auto) : '—';
   });
-  var fpIn = document.getElementById('fcrFp'); if (fpIn) fpIn.placeholder = o.fpAuto > 0 ? 'تلقائي: ' + fx(o.fpAuto, 2) : 'اكتب السعر';
+  var fpIn = document.getElementById('fcrFp'); if (fpIn) fpIn.placeholder = o.fpAuto > 0 ? 'تلقائي: ' + fx(o.fpAuto, 2) + (o.fpDate ? ' (' + o.fpDate.slice(8, 10) + '/' + o.fpDate.slice(5, 7) + ')' : '') : 'اكتب السعر';
   var last = 0;
   Object.keys(o.dec).forEach(function (k) { var day = +k, r = o.dec[k]; if (day > last) last = day;
     var bg = r.net < -1 ? '#f6c3bd' : (r.net > 1 ? '#bfe8c4' : '#fff3b0');
-    fcrSet('dc' + day + '_gain', fx(r.gain)); fcrSet('dc' + day + '_feed', fx(r.feed, 1)); fcrSet('dc' + day + '_alive', fx(r.alive));
-    fcrSet('dc' + day + '_val', o.price ? fx(r.val) : '·'); fcrSet('dc' + day + '_cost', o.fp ? fx(r.cost) : '·');
-    fcrSet('dc' + day + '_net', (o.price && o.fp) ? fx(r.net) : '·', (o.price && o.fp) ? bg : '');
+    fcrSet('dc' + day + '_gain', fx(r.gain, Math.abs(r.gain) < 10 ? 1 : 0)); fcrSet('dc' + day + '_feed', fx(r.feed, 1)); fcrSet('dc' + day + '_alive', fx(r.alive));
+    fcrSet('dc' + day + '_fb', r.fbird > 0 ? fx(r.fbird, 1) : '·'); fcrSet('dc' + day + '_pf', r.pf > 0 ? fx(r.pf, 2) : '·'); fcrSet('dc' + day + '_fp', r.fp > 0 ? fx(r.fp, 2) : '·'); fcrSet('dc' + day + '_cb', r.fp > 0 ? fx(r.cb, 2) : '·'); fcrSet('dc' + day + '_vb', o.price ? fx(r.vb, 2) : '·');
+    var okp = o.price && r.fp > 0; fcrSet('dc' + day + '_nb', okp ? fx(r.nb, 2) : '·', okp ? bg : '');
   });
   var box = document.getElementById('fcrSum'); if (!box) return;
   if (!last) { box.innerHTML = '<b>سجّل وزن عينة في يومين مختلفين</b> (مثلاً أمس واليوم)، وسعر كيلو الفراخ، ليظهر القرار هنا.'; return; }
@@ -4063,6 +4096,7 @@ function fcrRefresh() {
   box.innerHTML = '<div style="font-size:19px;font-weight:800;margin-bottom:4px">' + v + '</div>' +
     '<div>صافي اليوم ' + fx(last) + ': <b>' + fx(r.net) + ' ج</b> (قيمة الزيادة ' + fx(r.val) + ' − تكلفة العلف ' + fx(r.cost) + ')</div>' +
     (r.be > 0 ? '<div>سعر التعادل: <b>' + fx(r.be, 1) + ' ج</b> لكيلو الفراخ (أقل منه يُفضَّل البيع)</div>' : '') +
+    '<div>سعر العلف المستخدم: <b>' + fx(r.fp, 2) + ' ج/كجم</b>' + (o.manual ? ' (يدوي)' : (o.fpDate ? ' (آخر شراء بتاريخ ' + o.fpDate.slice(8, 10) + '/' + o.fpDate.slice(5, 7) + ')' : '')) + '</div>' +
     '<div>متوسط آخر ' + fx(ks.length) + ' قيود: <b>' + fx(avg) + ' ج</b> في اليوم</div>' +
     '<small style="display:block;margin-top:6px;opacity:.8">تقدير من وزن العينة فقط؛ لا يشمل الغاز والعمالة وتغيّر السعر وشرائح الوزن عند التاجر.</small>';
 }
@@ -4091,9 +4125,9 @@ function fcrPage() {
     var dv = d.dw[day];
     drows += '<tr><td style="background:var(--gl);font-weight:800">' + fx(day) + '</td><td>' + CS + ' value="' + esc(dv === undefined ? '' : dv) + '" oninput="setDW(' + day + ',this.value)"></td>' +
       c('dc' + day + '_gain', '#ffe0b2') + c('dc' + day + '_feed', '#fff9c4') + c('dc' + day + '_alive', '#fff9c4') +
-      c('dc' + day + '_val', '#ffe0b2') + c('dc' + day + '_cost', '#ffe0b2') + c('dc' + day + '_net', '#ffe0b2') + '</tr>';
+      c('dc' + day + '_fb', '#fff9c4') + c('dc' + day + '_pf', '#e8dcf7') + c('dc' + day + '_fp', '#fff9c4') + c('dc' + day + '_cb', '#ffe0b2') + c('dc' + day + '_vb', '#ffe0b2') + c('dc' + day + '_nb', '#ffe0b2') + '</tr>';
   }
-  var dh = '<tr>' + th('اليوم', '#FFF176') + th('وزن العينة (جم)', '#CCEEFF') + th('زيادة الوزن (جم)', '#ffe0b2') + th('علف الفترة (كجم)', '#fff9c4') + th('الطيور الحية', '#fff9c4') + th('قيمة الزيادة', '#ffe0b2') + th('تكلفة العلف', '#ffe0b2') + th('الصافي', '#ffe0b2') + '</tr>';
+  var dh = '<tr>' + th('اليوم', '#FFF176') + th('وزن العينة (جم)', '#CCEEFF') + th('زيادة الوزن (جم)', '#ffe0b2') + th('علف الفترة (كجم)', '#fff9c4') + th('الطيور الحية', '#fff9c4') + th('علف الفرخ (جم)', '#fff9c4') + th('معامل الفترة', '#e8dcf7') + th('سعر كجم العلف', '#fff9c4') + th('تكلفة علف الفرخ (ج)', '#ffe0b2') + th('قيمة زيادة الفرخ (ج)', '#ffe0b2') + th('الصافي للفرخ (ج)', '#ffe0b2') + '</tr>';
   return back('cycle') + '<h1>معامل التحويل وقرار البيع</h1><small>' + esc(b.name) + '</small>' +
     '<div class="fcrtabs"><button type="button" onclick="fcrJump(\'fcrW\')">📊 معامل التحويل</button><button type="button" onclick="fcrJump(\'fcrS\')">⚖️ أبيع أم أكمل؟</button></div>' +
     '<div id="fcrW" class="fcrsec"><div class="bn" style="background:#2e7d32">معامل التحويل الأسبوعي</div>' +
@@ -4103,8 +4137,8 @@ function fcrPage() {
     '<div class="grid" style="margin:8px 0"><label class="f"><span>سعر كيلو الفراخ الحي</span>' + CS + ' value="' + esc(d.sell.price === undefined ? '' : d.sell.price) + '" oninput="setSell(\'price\',this.value)"></label>' +
     '<label class="f"><span>سعر كيلو العلف</span>' + CS + ' id="fcrFp" value="' + esc(d.sell.fp === undefined ? '' : d.sell.fp) + '" oninput="setSell(\'fp\',this.value)"></label></div>' +
     '<div id="fcrSum" class="fcrbox"></div>' +
-    '<small style="display:block;margin:6px 0;color:var(--mut)">اكتب وزن العينة لكل يوم تزنه (آخر ١٠ أيام). تُحسب الزيادة بين كل وزنين، ومعها علف الفترة من صفحة الماء والعلف.</small>' +
-    '<div class="tw"><table style="min-width:560px"><thead>' + dh + '</thead><tbody>' + drows + '</tbody></table></div></div>';
+    '<small style="display:block;margin:6px 0;color:var(--mut)">اكتب وزن العينة لكل يوم تزنه (آخر ١٠ أيام). تُحسب الزيادة بين كل وزنين، ومعها علف الفترة من صفحة الماء والعلف. وزن العينة بالجرام (٢ كجم تكتبها ٢٠٠٠، ويمكنك الجمع مثل ٢٠٠٠+٥٠٠). أعمدة الجدول لكل فرخ، وصندوق القرار لإجمالي القطيع. سعر العلف = آخر شراء علف مسجل بتاريخ اليوم أو قبله.</small>' +
+    '<div class="tw"><table style="min-width:1000px"><thead>' + dh + '</thead><tbody>' + drows + '</tbody></table></div></div>';
 }
 
 
@@ -4329,6 +4363,7 @@ function ageRowHtml(b) {
   var bar = null, cur = null, cv = null;
   function isText(el) {
     if (!el || !el.tagName) return false;
+    if (el.closest && el.closest('#fcalc')) return false;
     if (el.tagName === 'TEXTAREA') return true;
     return el.tagName === 'INPUT' && el.type === 'text' && !el._sx && !el.hasAttribute('data-sx') && !el.readOnly;
   }
@@ -4377,6 +4412,174 @@ function ageRowHtml(b) {
     setTimeout(function () { if (!cur) hide(); }, 150);
   });
   setInterval(function () { if (cur && !cur.isConnected) { cur = null; hide(); } }, 1500);
+})();
+
+
+// --- الحاسبة العايمة: دايرة صغيرة تتوسع لشريط، تتحرك بالسحب، وتظهر في كل الصفحات ---
+(function () {
+  var KEY = 'farm-fcalc', st = { open: false, bx: null, by: null, px: null, py: null };
+  var root, bub, bar, inp, res, last = null;
+  try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) { st.bx = sv.bx; st.by = sv.by; st.px = sv.px; st.py = sv.py; } } catch (e) {}
+  function persist() { try { localStorage.setItem(KEY, JSON.stringify({ bx: st.bx, by: st.by, px: st.px, py: st.py })); } catch (e) {} }
+  function VW() { return document.documentElement.clientWidth || innerWidth; }
+  function VH() { var h = innerHeight; if (window.visualViewport) h = Math.min(h, visualViewport.height + visualViewport.offsetTop); return h; }
+  function clampX(x, w) { return Math.min(Math.max(4, x), Math.max(4, VW() - w - 4)); }
+  function clampY(y, h) { return Math.min(Math.max(4, y), Math.max(4, VH() - h - 4)); }
+
+  function fit() {
+    var el = st.open ? bar : bub, w = el.offsetWidth || (st.open ? 340 : 46), h = el.offsetHeight || (st.open ? 84 : 46);
+    if (st.open) {
+      if (st.px == null) { st.px = (VW() - w) / 2; st.py = 70; }
+      st.px = clampX(st.px, w); st.py = clampY(st.py, h);
+      root.style.left = st.px + 'px'; root.style.top = st.py + 'px';
+    } else {
+      if (st.bx == null) { st.bx = VW() - w - 10; st.by = 110; }
+      st.bx = clampX(st.bx, w); st.by = clampY(st.by, h);
+      root.style.left = st.bx + 'px'; root.style.top = st.by + 'px';
+    }
+  }
+  function setOpen(o) {
+    st.open = !!o;
+    bub.style.display = o ? 'none' : 'flex';
+    bar.style.display = o ? 'block' : 'none';
+    fit();
+    if (o) { refresh(); try { inp.focus({ preventScroll: true }); } catch (e) {} }
+  }
+
+  // ---- أدوات النص ----
+  function clean(s) {
+    return String(s)
+      .replace(/[٠-٩]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 1584); })
+      .replace(/[۰-۹]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 1728); })
+      .replace(/[٫,،]/g, '.').replace(/٪/g, '%').replace(/\*/g, '×').replace(/\//g, '÷').replace(/[-–—]/g, '−')
+      .replace(/[^0-9.+−×÷%]/g, '');
+  }
+  function toInt(s) { return s.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-'); }
+  function value() {
+    var s = toInt(inp.value);
+    if (!s) return null;
+    var v = calcEval(s);
+    return (v === null || !isFinite(v)) ? null : v;
+  }
+  function refresh() {
+    var s = toInt(inp.value), v = value();
+    var hasOp = /[+*\/%]/.test(s) || /.-/.test(s);
+    res.textContent = (v !== null && hasOp) ? '= ' + calcStr(v) : '';
+  }
+  function caretEnd() { try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {} }
+
+  // ---- العمليات ----
+  function op(o) {
+    var s = inp.value, last1 = s.slice(-1);
+    if (o === '=') {
+      var v = value();
+      if (v === null) { toast('عملية غير صحيحة'); return; }
+      inp.value = calcStr(v); refresh(); return;
+    }
+    if (o === '٪') { if (/\d$/.test(s)) inp.value = s + '%'; }
+    else if (s === '') { if (o === '−') inp.value = '−'; }
+    else if (s === '−') { /* لا شيء */ }
+    else if (/[+−×÷]$/.test(s)) inp.value = s.slice(0, -1) + o;
+    else if (last1 === '.') inp.value = s.slice(0, -1) + o;
+    else inp.value = s + o;
+    refresh();
+    try { inp.focus({ preventScroll: true }); } catch (e) {}
+    caretEnd();
+  }
+  function copy() {
+    var v = value();
+    if (v === null) { toast('لا توجد نتيجة للنسخ'); return; }
+    var t = calcStr(v);
+    function fb() {
+      var ta = document.createElement('textarea');
+      ta.value = t; ta.style.cssText = 'position:fixed;opacity:0;left:0;top:0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); toast('تم نسخ ' + t); } catch (e) { toast('تعذر النسخ'); }
+      ta.remove();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { toast('تم نسخ ' + t); }, fb);
+    else fb();
+  }
+  function insert() {
+    var v = value();
+    if (v === null) { toast('لا توجد نتيجة لإدخالها'); return; }
+    if (!last || !last.isConnected || last.disabled || last.readOnly) { toast('اضغط على الخانة المطلوبة أولاً ثم اضغط «أدخل»'); return; }
+    var t = calcStr(v);
+    last.value = t;
+    last.dispatchEvent(new Event('input', { bubbles: true }));
+    if (last._sx) { if (last.onchange) { try { last.onchange.call(last, new Event('change')); } catch (e) {} } }
+    else last.dispatchEvent(new Event('change', { bubbles: true }));
+    toast('تم إدخال ' + t + ' في الخانة');
+  }
+
+  // ---- السحب ----
+  function drag(target, getPos, setPos, onTap) {
+    var sx = 0, sy = 0, ox = 0, oy = 0, moved = false, id = null;
+    target.addEventListener('pointerdown', function (e) {
+      if (e.button > 0) return;
+      id = e.pointerId; try { target.setPointerCapture(id); } catch (x) {}
+      sx = e.clientX; sy = e.clientY; var p = getPos(); ox = p.x; oy = p.y; moved = false;
+    });
+    target.addEventListener('pointermove', function (e) {
+      if (id === null || e.pointerId !== id) return;
+      var dx = e.clientX - sx, dy = e.clientY - sy;
+      if (!moved && Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      moved = true; setPos(ox + dx, oy + dy);
+    });
+    target.addEventListener('pointerup', function (e) {
+      if (id === null) return;
+      try { target.releasePointerCapture(id); } catch (x) {}
+      id = null;
+      if (!moved && onTap) onTap();
+      persist();
+    });
+    target.addEventListener('pointercancel', function () { id = null; });
+  }
+
+  function build() {
+    root = document.createElement('div'); root.id = 'fcalc';
+    var ops = ['+', '−', '×', '÷', '٪', '='];
+    root.innerHTML = '<div class="fc-bub" id="fcBub" title="حاسبة">🧮</div>' +
+      '<div class="fc-bar" id="fcBar" dir="ltr">' +
+      '<div class="fc-r1"><div class="fc-hd" id="fcHd" title="اسحب لتحريك الحاسبة">≡</div>' +
+      '<input id="fcIn" data-nosx type="text" inputmode="decimal" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="اكتب الأرقام">' +
+      '<div class="fc-res" id="fcRes"></div><button type="button" class="fc-min" data-a="min" title="تصغير">▾</button></div>' +
+      '<div class="fc-r2">' + ops.map(function (o) { return '<button type="button" class="fc-op" data-o="' + o + '">' + o + '</button>'; }).join('') +
+      '<button type="button" class="fc-ac" data-a="C">مسح</button><button type="button" class="fc-ac" data-a="copy">نسخ</button><button type="button" class="fc-ac" data-a="ins">أدخل</button></div></div>';
+    document.body.appendChild(root);
+    bub = document.getElementById('fcBub'); bar = document.getElementById('fcBar');
+    inp = document.getElementById('fcIn'); res = document.getElementById('fcRes');
+    root.addEventListener('mousedown', function (e) { if (e.target !== inp) e.preventDefault(); });
+    bar.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button'); if (!b) return;
+      var o = b.getAttribute('data-o'), a = b.getAttribute('data-a');
+      if (o) op(o);
+      else if (a === 'C') { inp.value = ''; refresh(); try { inp.focus({ preventScroll: true }); } catch (x) {} }
+      else if (a === 'copy') copy();
+      else if (a === 'ins') insert();
+      else if (a === 'min') setOpen(false);
+    });
+    inp.addEventListener('input', function () {
+      var c = clean(inp.value);
+      if (c !== inp.value) { inp.value = c; caretEnd(); }
+      refresh();
+    });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); op('='); } });
+    function gp() { return st.open ? { x: st.px, y: st.py } : { x: st.bx, y: st.by }; }
+    function sp(x, y) { if (st.open) { st.px = x; st.py = y; } else { st.bx = x; st.by = y; } fit(); }
+    drag(bub, gp, sp, function () { setOpen(true); });
+    drag(document.getElementById('fcHd'), gp, sp, null);
+    window.addEventListener('resize', fit);
+    if (window.visualViewport) visualViewport.addEventListener('resize', fit);
+    document.addEventListener('focusin', function (e) {
+      var t = e.target;
+      if (!t || !t.tagName || (t.closest && t.closest('#fcalc'))) return;
+      if (t.tagName === 'TEXTAREA') { last = t; return; }
+      if (t.tagName === 'INPUT' && /^(text|number|tel)$/.test(t.type) && !t.readOnly && !t.disabled) last = t;
+    });
+    setOpen(false);
+  }
+  build();
 })();
 
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
